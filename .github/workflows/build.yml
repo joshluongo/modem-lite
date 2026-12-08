@@ -7,6 +7,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   # Keep in step with the `openwrt/rootfs` tag in README.md and tests/run.sh.
   OPENWRT_VERSION: 25.12.6
@@ -33,24 +37,18 @@ jobs:
       # smallest to download. This repo is added as the `modemlite` feed,
       # exactly as README.md tells users to do by hand.
       - name: Build with the OpenWrt SDK
-        uses: openwrt/gh-action-sdk@v11
-        env:
-          ARCH: x86_64-${{ env.OPENWRT_VERSION }}
-          FEEDNAME: modemlite
-          PACKAGES: luci-app-modem-lite
-          V: s
+        run: |
+          mkdir -m 777 artifacts
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD:/feed:ro" \
+            -v "$PWD/artifacts:/artifacts" \
+            -v "$PWD/.github/sdk-build.sh:/build.sh:ro" \
+            --entrypoint /build.sh \
+            "openwrt/sdk:x86_64-${OPENWRT_VERSION}"
 
       - name: Upload package
         uses: actions/upload-artifact@v6
         with:
           name: luci-app-modem-lite-openwrt-${{ env.OPENWRT_VERSION }}
-          path: bin/packages/x86_64/modemlite/luci-app-modem-lite*.apk
+          path: artifacts/luci-app-modem-lite*.apk
           if-no-files-found: error
-
-      - name: Upload build logs
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: build-logs
-          path: logs/
-          if-no-files-found: ignore

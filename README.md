@@ -65,6 +65,10 @@ ssh root@192.168.1.1 'apk update && apk add sms-tool &&
 `--allow-untrusted` is needed because your own build is not signed with the
 release key.
 
+The GitHub Actions workflow in `.github/workflows/build.yml` does the same
+build with the OpenWrt SDK on every push and pull request, runs the tests
+below, and uploads the `.apk` as a workflow artifact.
+
 ## Configuration
 
 `/etc/config/modem-lite` (also editable from LuCI):

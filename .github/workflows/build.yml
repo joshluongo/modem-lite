@@ -1,0 +1,56 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # Keep in step with the `openwrt/rootfs` tag in README.md and tests/run.sh.
+  OPENWRT_VERSION: 25.12.6
+
+jobs:
+  test:
+    name: Tests in the OpenWrt rootfs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Run tests/run.sh in openwrt/rootfs
+        run: |
+          docker run --rm --platform linux/amd64 -v "$PWD:/src:ro" \
+            "openwrt/rootfs:x86-64-v${OPENWRT_VERSION}" sh /src/tests/run.sh
+
+  build:
+    name: Build luci-app-modem-lite with the OpenWrt SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # The package is architecture `all`, so any SDK works; x86_64 is the
+      # smallest to download. This repo is added as the `modemlite` feed,
+      # exactly as README.md tells users to do by hand.
+      - name: Build with the OpenWrt SDK
+        uses: openwrt/gh-action-sdk@v11
+        env:
+          ARCH: x86_64-${{ env.OPENWRT_VERSION }}
+          FEEDNAME: modemlite
+          PACKAGES: luci-app-modem-lite
+          V: s
+
+      - name: Upload package
+        uses: actions/upload-artifact@v6
+        with:
+          name: luci-app-modem-lite-openwrt-${{ env.OPENWRT_VERSION }}
+          path: bin/packages/x86_64/modemlite/luci-app-modem-lite*.apk
+          if-no-files-found: error
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-logs
+          path: logs/
+          if-no-files-found: ignore
